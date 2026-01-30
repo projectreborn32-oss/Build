@@ -1,0 +1,126 @@
+enum BuildType :=
+    Wall
+    Floor
+    Ramp
+    Roofbuild_manager := class(creative_device):
+
+    @editable WallPrefab : creative_prop
+    @editable FloorPrefab : creative_prop
+    @editable RampPrefab : creative_prop
+    @editable RoofPrefab : creative_prop
+
+    GridSize : float = 512.0
+    CurrentBuild : BuildType = BuildType.Wall
+    CurrentRotation : rotation = rotation{Yaw := 0.0}
+
+    PlaceBuild(Player : player) : void =
+        if (Character := Player.GetFortCharacter[]):
+            Location := SnapToGrid(Character.GetTransform().Translation)
+            SpawnBuild(Location, CurrentRotation)
+
+    SnapToGrid(Pos : vector3) : vector3 =
+        return vector3{
+            X := round(Pos.X / GridSize) * GridSize,
+            Y := round(Pos.Y / GridSize) * GridSize,
+            Z := round(Pos.Z / GridSize) * GridSize
+        }
+
+    SpawnBuild(Pos : vector3, Rot : rotation) : void =
+        var Prefab : creative_prop =
+            switch (CurrentBuild):
+                BuildType.Wall  => WallPrefab
+                BuildType.Floor => FloorPrefab
+                BuildType.Ramp  => RampPrefab
+                BuildType.Roof  => RoofPrefab
+
+        spawn:
+            Prefab{
+                Transform := transform{
+                    Translation := Pos,
+                    Rotation := Rot
+                }
+            }
+
+    RotateBuild() : void =
+        CurrentRotation = rotation{
+            Yaw := CurrentRotation.Yaw + 90.0
+        }player_controls := class(creative_device):
+
+    @editable BuildManager : build_manager
+
+    OnBegin<override>() : void =
+        PlayerAddedEvent.Subscribe(OnPlayerAdded)
+
+    OnPlayerAdded(Player : player) : void =
+        Player.InputPressedEvent.Subscribe(OnInput)
+
+    OnInput(Player : player, Action : input_action) : void =
+        if (Action == input_action.Place):
+            BuildManager.PlaceBuild(Player)
+
+        if (Action == input_action.Rotate):
+            BuildManager.RotateBuild()build_ui := class(creative_device):
+
+    @editable BuildManager : build_manager
+
+    OnBegin<override>() : void =
+        PlayerAddedEvent.Subscribe(AddUI)
+
+    AddUI(Player : player) : void =
+        UI := canvas:
+            Slots := array:
+                canvas_slot:
+                    Widget := button:
+                        Text := "WALL"
+                        OnClicked := () => BuildManager.CurrentBuild = BuildType.Wall
+                canvas_slot:
+                    Widget := button:
+                        Text := "FLOOR"
+                        OnClicked := () => BuildManager.CurrentBuildloading_screen := class(creative_device):
+
+    @editable DisplayTime : float = 4.0
+
+    OnBegin<override>() : void =
+        PlayerAddedEvent.Subscribe(ShowLoading)
+
+    ShowLoading(Player : player) : void =
+        Screen := CreateLoadingUI()
+        Player.AddWidget(Screen)
+
+        spawn:
+            Sleep(DisplayTime)
+            Player.RemoveWidget(Screen)
+
+    CreateLoadingUI() : widget =
+        return canvas:
+            Slots := array:
+                canvas_slot:
+                    Anchors := anchors{
+                        Minimum := vector2{X := 0.0, Y := 0.0}
+                        Maximum := vector2{X := 1.0, Y := 1.0}
+                    }
+                    Offsets := margin{Left := 0.0, Top := 0.0, Right := 0.0, Bottom := 0.0}
+                    Widget := overlay:
+                        Slots := array:
+                            overlay_slot:
+                                Widget := color_block:
+                                    Color := color{
+                                        R := 0.02,
+                                        G := 0.02,
+                                        B := 0.02,
+                                        A := 1.0
+                                    }
+
+                            overlay_slot:
+                                HorizontalAlignment := horizontal_alignment.Center
+                                VerticalAlignment := vertical_alignment.Center
+                                Widget := text_block:
+                                    Text := "REBORN"
+                                    FontSize := 96
+                                    Justification := text_justification.Center
+                                    Color := color{
+                                        R := 1.0,
+                                        G := 1.0,
+                                        B := 1.0,
+                                        A := 1.0
+                                    }
